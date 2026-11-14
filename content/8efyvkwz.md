@@ -24,10 +24,9 @@ Porque al final no se trata de tener siempre días perfectos, sino de encontrar 
 
 **Feliz cumpleaños.** ❤️
 
-Ojalá este nuevo año te traiga muchísimas razones para sonreír, sueños que cumplir, lugares por descubrir y momentos que merezca la pena recordar.
+Hoy quiero que te sientas muy querida, que sonrías muchísimo y que disfrutes de tu día tanto como mereces.
 
 Y ojalá pueda seguir compartiendo muchos de ellos contigo.
 ---
 
-*Y lo mejor de todo: lo que viene después de esta página todavía lo estamos
-inventando.*
+*Y lo mejor de todo: lo que viene después de esta página todavía lo estamos inventando. Te amo. ❤️.*
