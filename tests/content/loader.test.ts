@@ -11,7 +11,7 @@ describe("getContent", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.content.slug).toBe(TEST_SLUG);
-      expect(result.content.recipient).toBe("Ana");
+      expect(result.content.recipient).toBe("Joana");
       expect(result.content.title.length).toBeGreaterThan(0);
       expect(result.content.dateLabel.length).toBeGreaterThan(0);
       expect(result.content.bodyHtml).toContain("<p>");
@@ -24,7 +24,7 @@ describe("getContent", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.content.spotifyEmbedUrl).toBe(
-        "https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M",
+        "https://open.spotify.com/embed/playlist/3d4HIPt3OyLckbahyC3S14",
       );
     }
   });
