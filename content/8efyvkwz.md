@@ -12,7 +12,7 @@ Quería regalarte algo diferente. No algo grande ni complicado, sino un pequeño
 
 Hay canciones que guardan recuerdos, que nos transportan a momentos concretos y que, sin darnos cuenta, terminan formando parte de nuestra historia.
 
-Pon los cascos, apaga las luces y quédate un rato.
+Ponte los audífonos, apaga las luces y quédate un rato.
 
 ## Algo que quería decirte
 
