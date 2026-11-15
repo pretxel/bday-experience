@@ -5,9 +5,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /**
  * The self-hosted playlist player.
  *
- * One `<audio>` element plays the songs in order. Each `src` is a same-origin
- * route that checks the session and redirects to a short-lived signed URL, so
- * the player never sees a permanent link to a file.
+ * The playlist is meant to play as one continuous set, so the player keeps
+ * two `<audio>` elements: while one plays, the other already holds the next
+ * song, loaded and ready. Shortly before the current song ends — inside the
+ * fade-out baked into each file — the ready one starts, so there is no gap
+ * while a new file loads. The volume is never touched from code: iOS ignores
+ * `volume` on media elements, which is why the fades live in the files.
+ *
+ * Each `src` is a same-origin route that checks the session and redirects to
+ * a short-lived signed URL, so the player never sees a permanent link.
  */
 
 export interface PlayerTrack {
@@ -57,8 +63,27 @@ function SkipIcon({ direction }: { direction: "previous" | "next" }) {
   );
 }
 
+/*
+ * Seconds before the end at which the next song starts. Each file ends with a
+ * fade-out whose last fraction of a second is near-silent, so overlapping it
+ * removes the gap without two songs audibly colliding.
+ */
+const HANDOFF_SECONDS = 0.6;
+
 export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const slotARef = useRef<HTMLAudioElement>(null);
+  const slotBRef = useRef<HTMLAudioElement>(null);
+
+  /** Which slot is audible: 0 is A, 1 is B. */
+  const activeSlotRef = useRef<0 | 1>(0);
+  /** The track playing in the active slot, mirrored for event handlers. */
+  const indexRef = useRef(0);
+  /** Whether the listener wants music right now. */
+  const wantsPlaybackRef = useRef(false);
+  /** Set once the hand-off to the next song has started for this track. */
+  const advancingRef = useRef(false);
+  /** iOS only lets an element play later if a tap has played it once. */
+  const unlockedRef = useRef(false);
 
   const [index, setIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -66,17 +91,102 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
   const [duration, setDuration] = useState(0);
   const [hasError, setHasError] = useState(false);
 
-  /*
-   * Whether the listener wants music right now. Changing track keeps playing
-   * only if they had pressed play: the first sound always comes from a tap,
-   * which is also what mobile browsers require before allowing audio.
-   */
-  const wantsPlaybackRef = useRef(false);
-
   const current = tracks[index];
 
+  const slot = useCallback((which: 0 | 1) => {
+    return which === 0 ? slotARef.current : slotBRef.current;
+  }, []);
+
+  const activeAudio = useCallback(
+    () => slot(activeSlotRef.current),
+    [slot],
+  );
+
+  const idleAudio = useCallback(
+    () => slot(activeSlotRef.current === 0 ? 1 : 0),
+    [slot],
+  );
+
+  /** Point an element at a track (or at nothing), unless it already is. */
+  const load = useCallback(
+    (audio: HTMLAudioElement | null, trackIndex: number) => {
+      if (audio === null) {
+        return;
+      }
+
+      const track = tracks[trackIndex];
+
+      if (track === undefined) {
+        audio.removeAttribute("src");
+        delete audio.dataset.track;
+        audio.load();
+        return;
+      }
+
+      if (audio.dataset.track === String(trackIndex)) {
+        return;
+      }
+
+      audio.dataset.track = String(trackIndex);
+      audio.src = track.src;
+      audio.load();
+    },
+    [tracks],
+  );
+
+  /** Show a track as current: its time, its duration, no stale error. */
+  const showTrack = useCallback((trackIndex: number, audio: HTMLAudioElement | null) => {
+    indexRef.current = trackIndex;
+    advancingRef.current = false;
+    setIndex(trackIndex);
+    setHasError(false);
+    setCurrentTime(audio?.currentTime ?? 0);
+    setDuration(audio !== null && Number.isFinite(audio.duration) ? audio.duration : 0);
+  }, []);
+
+  // Start with the first song ready in A and the second ready in B.
+  useEffect(() => {
+    load(slotARef.current, 0);
+    load(slotBRef.current, 1);
+  }, [load]);
+
+  /*
+   * The first tap also plays the idle element once, muted, and stops it.
+   * After that iOS treats it as user-started, so it may start on its own
+   * when the current song ends — even with the screen locked.
+   */
+  const unlockIdle = useCallback(() => {
+    if (unlockedRef.current) {
+      return;
+    }
+
+    unlockedRef.current = true;
+    const idle = idleAudio();
+
+    if (idle === null || !idle.getAttribute("src")) {
+      return;
+    }
+
+    idle.muted = true;
+    idle
+      .play()
+      .then(() => {
+        // A tap on a track may have made this element the audible one.
+        if (idle !== activeAudio()) {
+          idle.pause();
+          idle.currentTime = 0;
+        }
+      })
+      .catch(() => {
+        // Not fatal: the hand-off then simply waits for the next tap.
+      })
+      .finally(() => {
+        idle.muted = false;
+      });
+  }, [activeAudio, idleAudio]);
+
   const play = useCallback(() => {
-    const audio = audioRef.current;
+    const audio = activeAudio();
 
     if (audio === null) {
       return;
@@ -84,33 +194,99 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
 
     wantsPlaybackRef.current = true;
     setHasError(false);
-    audio.play().catch(() => {
-      // Blocked or interrupted (e.g. a fast track change): reflect reality.
-      setIsPlaying(false);
-    });
-  }, []);
+    audio.play().catch(() => setIsPlaying(false));
+    unlockIdle();
+  }, [activeAudio, unlockIdle]);
 
   const pause = useCallback(() => {
     wantsPlaybackRef.current = false;
-    audioRef.current?.pause();
+    slotARef.current?.pause();
+    slotBRef.current?.pause();
   }, []);
 
+  /** Jump to any track; keeps playing if music was wanted. */
   const goTo = useCallback(
-    (next: number) => {
-      if (next < 0 || next >= tracks.length) {
+    (trackIndex: number) => {
+      if (trackIndex < 0 || trackIndex >= tracks.length) {
         return;
       }
 
-      setIndex(next);
-      setCurrentTime(0);
-      setDuration(0);
-      setHasError(false);
+      const active = activeAudio();
+      const idle = idleAudio();
+
+      idle?.pause();
+
+      // The next song is often already waiting in the idle slot: use it.
+      if (idle !== null && idle.dataset.track === String(trackIndex)) {
+        active?.pause();
+        activeSlotRef.current = activeSlotRef.current === 0 ? 1 : 0;
+        idle.currentTime = 0;
+        showTrack(trackIndex, idle);
+        if (wantsPlaybackRef.current) {
+          idle.play().catch(() => setIsPlaying(false));
+        }
+        load(active, trackIndex + 1);
+        return;
+      }
+
+      active?.pause();
+      load(active, trackIndex);
+      load(idle, trackIndex + 1);
+      showTrack(trackIndex, active);
+
+      if (wantsPlaybackRef.current && active !== null) {
+        active.play().catch(() => setIsPlaying(false));
+      }
     },
-    [tracks.length],
+    [activeAudio, idleAudio, load, showTrack, tracks.length],
   );
 
+  /**
+   * Hand off to the next song: start the ready element, let the old one
+   * finish its last fading fraction of a second, then reload it with the
+   * song after.
+   */
+  const advance = useCallback(() => {
+    if (advancingRef.current) {
+      return;
+    }
+
+    advancingRef.current = true;
+
+    const nextIndex = indexRef.current + 1;
+    const outgoing = activeAudio();
+    const incoming = idleAudio();
+
+    if (nextIndex >= tracks.length || incoming === null) {
+      return;
+    }
+
+    if (incoming.dataset.track !== String(nextIndex)) {
+      // The next song was not prepared (should not happen): load it now.
+      load(incoming, nextIndex);
+    }
+
+    incoming.currentTime = 0;
+    incoming.play().catch(() => setIsPlaying(false));
+    activeSlotRef.current = activeSlotRef.current === 0 ? 1 : 0;
+    showTrack(nextIndex, incoming);
+
+    if (outgoing !== null) {
+      const prepareFollowing = () => {
+        outgoing.removeEventListener("ended", prepareFollowing);
+        if (outgoing !== activeAudio()) {
+          load(outgoing, indexRef.current + 1);
+        }
+      };
+
+      outgoing.addEventListener("ended", prepareFollowing);
+      // In case it was paused before reaching the end.
+      window.setTimeout(prepareFollowing, 3000);
+    }
+  }, [activeAudio, idleAudio, load, showTrack, tracks.length]);
+
   const previous = useCallback(() => {
-    const audio = audioRef.current;
+    const audio = activeAudio();
 
     // Like every music player: "previous" restarts a song already underway.
     if (audio !== null && audio.currentTime > 3) {
@@ -118,27 +294,106 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
       return;
     }
 
-    goTo(Math.max(index - 1, 0));
-  }, [goTo, index]);
+    goTo(Math.max(indexRef.current - 1, 0));
+  }, [activeAudio, goTo]);
 
   const next = useCallback(() => {
-    goTo(index + 1);
-  }, [goTo, index]);
+    goTo(indexRef.current + 1);
+  }, [goTo]);
 
-  // A new `src` loads automatically; resume only if music was wanted.
+  // Events from both elements; only the active one drives the interface.
   useEffect(() => {
-    const audio = audioRef.current;
+    const elements = [slotARef.current, slotBRef.current];
+    const cleanups: (() => void)[] = [];
 
-    if (audio === null) {
-      return;
+    for (const audio of elements) {
+      if (audio === null) {
+        continue;
+      }
+
+      const isActive = () => audio === activeAudio();
+
+      const listeners: [string, () => void][] = [
+        ["play", () => isActive() && setIsPlaying(true)],
+        [
+          "pause",
+          () => {
+            if (isActive() && !advancingRef.current) {
+              setIsPlaying(false);
+            }
+          },
+        ],
+        [
+          "timeupdate",
+          () => {
+            if (!isActive()) {
+              return;
+            }
+
+            setCurrentTime(audio.currentTime);
+
+            const remaining = audio.duration - audio.currentTime;
+
+            if (
+              wantsPlaybackRef.current &&
+              Number.isFinite(remaining) &&
+              remaining <= HANDOFF_SECONDS
+            ) {
+              advance();
+            }
+          },
+        ],
+        [
+          "durationchange",
+          () => {
+            if (isActive() && Number.isFinite(audio.duration)) {
+              setDuration(audio.duration);
+            }
+          },
+        ],
+        [
+          "ended",
+          () => {
+            if (!isActive()) {
+              return;
+            }
+
+            if (indexRef.current < tracks.length - 1) {
+              advance();
+            } else {
+              wantsPlaybackRef.current = false;
+              setIsPlaying(false);
+            }
+          },
+        ],
+        [
+          "error",
+          () => {
+            if (isActive() && audio.getAttribute("src")) {
+              setHasError(true);
+              setIsPlaying(false);
+            }
+          },
+        ],
+      ];
+
+      for (const [type, handler] of listeners) {
+        audio.addEventListener(type, handler);
+      }
+
+      cleanups.push(() => {
+        for (const [type, handler] of listeners) {
+          audio.removeEventListener(type, handler);
+        }
+      });
     }
 
-    audio.load();
-
-    if (wantsPlaybackRef.current) {
-      audio.play().catch(() => setIsPlaying(false));
-    }
-  }, [index]);
+    return () => {
+      for (const cleanup of cleanups) {
+        cleanup();
+      }
+    };
+  }, [activeAudio, advance, tracks.length]);
 
   // Lock screen and headphone controls.
   useEffect(() => {
@@ -160,7 +415,7 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
       [
         "seekto",
         (details) => {
-          const audio = audioRef.current;
+          const audio = activeAudio();
           if (audio !== null && details.seekTime !== undefined) {
             audio.currentTime = details.seekTime;
           }
@@ -175,7 +430,7 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
         // Not every browser supports every action.
       }
     }
-  }, [current, index, next, pause, play, previous, tracks.length]);
+  }, [activeAudio, current, index, next, pause, play, previous, tracks.length]);
 
   if (current === undefined) {
     return null;
@@ -185,28 +440,8 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
 
   return (
     <div className="panel overflow-hidden p-5 sm:p-7">
-      <audio
-        ref={audioRef}
-        src={current.src}
-        preload="metadata"
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-        onDurationChange={(event) => setDuration(event.currentTarget.duration)}
-        onEnded={() => {
-          if (index < tracks.length - 1) {
-            goTo(index + 1);
-          } else {
-            wantsPlaybackRef.current = false;
-            setIsPlaying(false);
-          }
-        }}
-        onError={() => {
-          setHasError(true);
-          setIsPlaying(false);
-        }}
-      />
+      <audio ref={slotARef} preload="auto" />
+      <audio ref={slotBRef} preload="auto" />
 
       {/* Now playing */}
       <div className="text-center" aria-live="polite">
@@ -229,7 +464,7 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
           value={Math.min(currentTime, duration > 0 ? duration : 0)}
           disabled={duration <= 0}
           onChange={(event) => {
-            const audio = audioRef.current;
+            const audio = activeAudio();
             const value = Number(event.currentTarget.value);
             if (audio !== null) {
               audio.currentTime = value;
@@ -305,6 +540,7 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
                     return;
                   }
                   wantsPlaybackRef.current = true;
+                  unlockIdle();
                   goTo(position);
                 }}
                 aria-current={isCurrent ? "true" : undefined}
