@@ -1,6 +1,25 @@
 import { z } from "zod";
 
 /**
+ * A song file in the private Blob store, relative to `playlist/`.
+ *
+ * Restricted to lowercase kebab-case MP3 names so a content file can never
+ * point the audio route at an arbitrary pathname in the store.
+ */
+const TRACK_FILE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.mp3$/;
+
+export const trackSchema = z.object({
+  title: z.string().trim().min(1, "title must not be empty"),
+  artist: z.string().trim().min(1, "artist must not be empty"),
+  file: z
+    .string()
+    .trim()
+    .regex(TRACK_FILE, "file must be a kebab-case .mp3 name such as 'ven.mp3'"),
+});
+
+export type Track = z.infer<typeof trackSchema>;
+
+/**
  * The frontmatter contract for a content file.
  *
  * Every field is optional at the type level but the required ones are
@@ -25,6 +44,12 @@ export const frontmatterSchema = z.object({
 
   /** Spotify playlist id, used when the URL form is inconvenient. */
   playlistId: z.string().trim().min(1).optional(),
+
+  /**
+   * Songs served from the private Blob store, in playback order. When present
+   * the page plays them with its own player instead of the Spotify embed.
+   */
+  tracks: z.array(trackSchema).max(50).optional(),
 });
 
 export type Frontmatter = z.infer<typeof frontmatterSchema>;

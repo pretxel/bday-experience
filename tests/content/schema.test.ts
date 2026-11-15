@@ -73,4 +73,48 @@ describe("frontmatterSchema", () => {
 
     expect(result).not.toHaveProperty("somethingElse");
   });
+
+  it("accepts a list of tracks", () => {
+    const result = frontmatterSchema.safeParse({
+      title: "Una sorpresa",
+      recipient: "Ana",
+      dateLabel: "Tu día",
+      tracks: [
+        { title: "Ven", artist: "Elefante", file: "ven.mp3" },
+        { title: "San Lucas", artist: "Kevin Kaarl", file: "san-lucas.mp3" },
+      ],
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it.each([
+    "../secret.mp3",
+    "playlist/ven.mp3",
+    "Ven.mp3",
+    "ven.wav",
+    "ven",
+    "-ven.mp3",
+    "ven--uno.mp3",
+  ])("rejects the track file name %j", (file) => {
+    const result = frontmatterSchema.safeParse({
+      title: "Una sorpresa",
+      recipient: "Ana",
+      dateLabel: "Tu día",
+      tracks: [{ title: "Ven", artist: "Elefante", file }],
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a track without an artist", () => {
+    const result = frontmatterSchema.safeParse({
+      title: "Una sorpresa",
+      recipient: "Ana",
+      dateLabel: "Tu día",
+      tracks: [{ title: "Ven", artist: " ", file: "ven.mp3" }],
+    });
+
+    expect(result.success).toBe(false);
+  });
 });

@@ -60,6 +60,34 @@ export function toSpotifyEmbedUrl(id: string): string {
   return `https://open.spotify.com/embed/playlist/${id}`;
 }
 
+/** Build the regular playlist URL, which opens in the Spotify app. */
+export function toSpotifyPlaylistUrl(id: string): string {
+  return `https://open.spotify.com/playlist/${id}`;
+}
+
+function resolvePlaylistId(options: {
+  spotifyUrl?: string | undefined;
+  playlistId?: string | undefined;
+}): string | null {
+  if (isValidPlaylistId(options.playlistId)) {
+    return options.playlistId;
+  }
+
+  return extractSpotifyPlaylistId(options.spotifyUrl);
+}
+
+/**
+ * Resolve the regular playlist URL for a piece of content, for an
+ * "open in Spotify" link. Same precedence as the embed URL.
+ */
+export function resolvePlaylistUrl(options: {
+  spotifyUrl?: string | undefined;
+  playlistId?: string | undefined;
+}): string | null {
+  const id = resolvePlaylistId(options);
+  return id === null ? null : toSpotifyPlaylistUrl(id);
+}
+
 /**
  * Resolve the embed URL for a piece of content.
  *
@@ -70,15 +98,6 @@ export function resolvePlaylistEmbedUrl(options: {
   spotifyUrl?: string | undefined;
   playlistId?: string | undefined;
 }): string | null {
-  if (isValidPlaylistId(options.playlistId)) {
-    return toSpotifyEmbedUrl(options.playlistId);
-  }
-
-  const fromUrl = extractSpotifyPlaylistId(options.spotifyUrl);
-
-  if (fromUrl !== null) {
-    return toSpotifyEmbedUrl(fromUrl);
-  }
-
-  return null;
+  const id = resolvePlaylistId(options);
+  return id === null ? null : toSpotifyEmbedUrl(id);
 }

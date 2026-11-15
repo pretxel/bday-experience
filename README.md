@@ -140,6 +140,36 @@ Hay días que merecen algo más que un mensaje.
 | `subtitle` | No | Una línea bajo el titular. |
 | `spotifyUrl` | No | URL de la playlist. Se acepta la forma normal y la de *embed*. |
 | `playlistId` | No | Id de la playlist. Tiene prioridad sobre `spotifyUrl`. |
+| `tracks` | No | Canciones propias, en orden de reproducción: `title`, `artist` y `file` (nombre del MP3 en el Blob privado). Si existen, la página usa su propio reproductor y Spotify queda como enlace. |
+
+### Canciones propias
+
+El reproductor de Spotify solo reproduce canciones completas a quien tiene la
+sesión iniciada en Spotify en ese navegador; al resto le da avances de 30
+segundos. Por eso la playlist puede llevar sus propias canciones.
+
+Los MP3 viven en un **Blob privado** de Vercel (`bday-experience-audio`), bajo
+`playlist/`. Nunca van al repositorio, que es público. La ruta
+`/api/audio/<slug>/<n>` comprueba la sesión y redirige a una URL firmada de
+dos horas para esa única canción; la CDN de Blob atiende las peticiones
+`Range` que el navegador necesita para avanzar y que Safari en iOS exige.
+
+Para añadir o cambiar una canción, súbela con el SDK (necesita
+`BLOB_READ_WRITE_TOKEN`, que ya está en `.env.local`) y añádela a `tracks`:
+
+```bash
+set -a && source .env.local && set +a
+node --input-type=module -e '
+import { put } from "@vercel/blob";
+import { readFile } from "node:fs/promises";
+await put("playlist/cancion.mp3", await readFile("cancion.mp3"), {
+  access: "private", addRandomSuffix: false, allowOverwrite: true,
+  contentType: "audio/mpeg",
+});'
+```
+
+No uses `vercel blob put`: añade un sufijo aleatorio al nombre aunque se le
+pida que no lo haga, y `file` solo admite nombres `kebab-case.mp3`.
 
 ### Markdown
 

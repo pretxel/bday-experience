@@ -6,10 +6,10 @@ import { cache } from "react";
 import matter from "gray-matter";
 
 import { resolveContentPath } from "@/lib/slug";
-import { resolvePlaylistEmbedUrl } from "@/lib/spotify/url";
+import { resolvePlaylistEmbedUrl, resolvePlaylistUrl } from "@/lib/spotify/url";
 
 import { renderMarkdownBlocks } from "./render";
-import { frontmatterSchema } from "./schema";
+import { frontmatterSchema, type Track } from "./schema";
 
 /**
  * Loads the Markdown content for a recipient.
@@ -34,6 +34,10 @@ export interface ExperienceContent {
   subtitle: string | null;
   /** Canonical Spotify embed URL, or `null` when no playlist is configured. */
   spotifyEmbedUrl: string | null;
+  /** Regular Spotify playlist URL, for an "open in Spotify" link. */
+  spotifyPlaylistUrl: string | null;
+  /** Self-hosted songs in playback order; empty when none are configured. */
+  tracks: Track[];
   /** Sanitized HTML for the letter body, as one string. */
   bodyHtml: string;
   /** The letter body split into top-level sanitized blocks. */
@@ -111,6 +115,11 @@ async function loadContent(slug: string): Promise<ContentResult> {
         spotifyUrl: frontmatter.data.spotifyUrl,
         playlistId: frontmatter.data.playlistId,
       }),
+      spotifyPlaylistUrl: resolvePlaylistUrl({
+        spotifyUrl: frontmatter.data.spotifyUrl,
+        playlistId: frontmatter.data.playlistId,
+      }),
+      tracks: frontmatter.data.tracks ?? [],
       bodyHtml,
       bodyBlocks,
     },

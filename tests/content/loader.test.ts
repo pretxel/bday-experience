@@ -35,6 +35,21 @@ describe("getContent", () => {
     expect(result).toEqual({ ok: false, reason: "not_found" });
   });
 
+  it("exposes the playlist link and the tracks in order", async () => {
+    const result = await getContent(TEST_SLUG);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.content.spotifyPlaylistUrl).toBe(
+        "https://open.spotify.com/playlist/3d4HIPt3OyLckbahyC3S14",
+      );
+      expect(result.content.tracks.length).toBeGreaterThan(0);
+      for (const track of result.content.tracks) {
+        expect(track.file).toMatch(/^[a-z0-9-]+\.mp3$/);
+      }
+    }
+  });
+
   it("returns not_found for an invalid slug instead of reading the disk", async () => {
     const result = await getContent("../../etc/passwd");
 

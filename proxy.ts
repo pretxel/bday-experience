@@ -44,6 +44,11 @@ function buildContentSecurityPolicy(nonce: string): string {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
+    /*
+     * The playlist's songs are redirected from `/api/audio/...` to presigned
+     * URLs on the private Blob store; the policy applies to the final URL.
+     */
+    "media-src 'self' https://*.private.blob.vercel-storage.com",
     // The Spotify embed is the only third-party frame we allow.
     "frame-src https://open.spotify.com",
     "object-src 'none'",

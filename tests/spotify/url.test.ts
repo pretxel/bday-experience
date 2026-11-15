@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   extractSpotifyPlaylistId,
   resolvePlaylistEmbedUrl,
+  resolvePlaylistUrl,
   toSpotifyEmbedUrl,
+  toSpotifyPlaylistUrl,
 } from "@/lib/spotify/url";
 
 const ID = "37i9dQZF1DXcBWIGoYBM5M";
@@ -81,5 +83,28 @@ describe("resolvePlaylistEmbedUrl", () => {
     expect(
       resolvePlaylistEmbedUrl({ spotifyUrl: "https://example.com/playlist/1" }),
     ).toBeNull();
+  });
+});
+
+describe("resolvePlaylistUrl", () => {
+  it("turns an embed URL into the regular playlist URL", () => {
+    expect(
+      resolvePlaylistUrl({
+        spotifyUrl: `https://open.spotify.com/embed/playlist/${ID}?utm_source=x`,
+      }),
+    ).toBe(`https://open.spotify.com/playlist/${ID}`);
+  });
+
+  it("prefers an explicit playlist id", () => {
+    expect(
+      resolvePlaylistUrl({
+        playlistId: ID,
+        spotifyUrl: "https://open.spotify.com/playlist/3d4HIPt3OyLckbahyC3S14",
+      }),
+    ).toBe(toSpotifyPlaylistUrl(ID));
+  });
+
+  it("returns null when there is no usable playlist", () => {
+    expect(resolvePlaylistUrl({})).toBeNull();
   });
 });
