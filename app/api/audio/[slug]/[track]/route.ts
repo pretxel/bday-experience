@@ -1,8 +1,7 @@
 import { issueSignedToken, presignUrl } from "@vercel/blob";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getSession } from "@/lib/auth/guard";
-import { getContent } from "@/lib/content/loader";
+import { resolveTrack } from "@/lib/playlist/resolve-track";
 
 /**
  * Audio for the self-hosted playlist.
@@ -27,9 +26,6 @@ export const dynamic = "force-dynamic";
  */
 const URL_LIFETIME_MS = 2 * 60 * 60 * 1000;
 
-/** Track indexes are small non-negative integers, without leading zeros. */
-const TRACK_INDEX = /^(0|[1-9][0-9]{0,2})$/;
-
 function notFound(): NextResponse {
   return new NextResponse(null, {
     status: 404,
@@ -43,29 +39,10 @@ export async function GET(
 ): Promise<NextResponse> {
   const { slug, track } = await ctx.params;
 
-  /*
-   * Every failure answers 404, including a missing session, so the endpoint
-   * reveals nothing about which slugs or tracks exist.
-   */
-  if (!TRACK_INDEX.test(track)) {
-    return notFound();
-  }
+  // Every failure answers 404: see `resolveTrack`.
+  const entry = await resolveTrack(slug, track);
 
-  const session = await getSession(slug);
-
-  if (session === null) {
-    return notFound();
-  }
-
-  const result = await getContent(slug);
-
-  if (!result.ok) {
-    return notFound();
-  }
-
-  const entry = result.content.tracks[Number(track)];
-
-  if (entry === undefined) {
+  if (entry === null) {
     return notFound();
   }
 

@@ -45,6 +45,10 @@ export default async function PlaylistPage({
     title: track.title,
     artist: track.artist,
     src: `/api/audio/${slug}/${position}`,
+    lyricsSrc:
+      track.lyricsId === undefined
+        ? undefined
+        : `/api/lyrics/${slug}/${position}`,
   }));
 
   return (

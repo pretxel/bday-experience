@@ -15,6 +15,15 @@ export const trackSchema = z.object({
     .string()
     .trim()
     .regex(TRACK_FILE, "file must be a kebab-case .mp3 name such as 'ven.mp3'"),
+
+  /** LRCLIB record id of the synced lyrics, fetched when the song plays. */
+  lyricsId: z.number().int().positive().optional(),
+
+  /**
+   * Seconds added to every lyric timestamp, for audio whose start differs
+   * from the release the lyrics were timed against (e.g. trimmed silence).
+   */
+  lyricsOffset: z.number().min(-60).max(60).optional(),
 });
 
 export type Track = z.infer<typeof trackSchema>;

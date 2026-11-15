@@ -117,4 +117,28 @@ describe("frontmatterSchema", () => {
 
     expect(result.success).toBe(false);
   });
+
+  it("accepts lyrics ids and offsets on tracks", () => {
+    const result = frontmatterSchema.safeParse({
+      title: "Una sorpresa",
+      recipient: "Ana",
+      dateLabel: "Tu día",
+      tracks: [
+        { title: "Ven", artist: "Elefante", file: "ven.mp3", lyricsId: 123, lyricsOffset: -0.92 },
+      ],
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it.each([0, -1, 1.5, "123"])("rejects the lyrics id %j", (lyricsId) => {
+    const result = frontmatterSchema.safeParse({
+      title: "Una sorpresa",
+      recipient: "Ana",
+      dateLabel: "Tu día",
+      tracks: [{ title: "Ven", artist: "Elefante", file: "ven.mp3", lyricsId }],
+    });
+
+    expect(result.success).toBe(false);
+  });
 });

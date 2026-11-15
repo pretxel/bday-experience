@@ -8,21 +8,29 @@ tracks:
   - title: "Te Estoy Correteando"
     artist: "LATIN MAFIA, Fred again.."
     file: "te-estoy-correteando.mp3"
+    lyricsId: 38643725
   - title: "Ven"
     artist: "Elefante"
     file: "ven.mp3"
+    lyricsId: 26346880
+    lyricsOffset: -0.92
   - title: "Vínculo"
     artist: "Enjambre"
     file: "vinculo.mp3"
+    lyricsId: 33260583
+    lyricsOffset: -0.34
   - title: "Castillos y el destino (Siempre me dejas)"
     artist: "INSITE"
     file: "castillos-y-el-destino.mp3"
+    lyricsId: 38596017
   - title: "San Lucas"
     artist: "Kevin Kaarl"
     file: "san-lucas.mp3"
+    lyricsId: 10259454
   - title: "Desde Que Te Tengo"
     artist: "Carín León"
     file: "desde-que-te-tengo.mp3"
+    lyricsId: 33559998
 ---
 
 Quería regalarte algo diferente. No algo grande ni complicado, sino un pequeño rincón hecho con cariño, pensado para ti y para que, por un momento, puedas olvidarte de todo lo demás.

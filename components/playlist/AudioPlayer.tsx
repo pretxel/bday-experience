@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { LyricsPanel } from "./LyricsPanel";
+
 /**
  * The self-hosted playlist player.
  *
@@ -20,6 +22,8 @@ export interface PlayerTrack {
   title: string;
   artist: string;
   src: string;
+  /** Same-origin URL of the synced lyrics, when the song has them. */
+  lyricsSrc?: string | undefined;
 }
 
 function formatTime(seconds: number): string {
@@ -90,6 +94,7 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [hasError, setHasError] = useState(false);
+  const [showLyrics, setShowLyrics] = useState(true);
 
   const current = tracks[index];
 
@@ -514,6 +519,35 @@ export function AudioPlayer({ tracks }: { tracks: PlayerTrack[] }) {
           <SkipIcon direction="next" />
         </button>
       </div>
+
+      <div className="mt-5 flex justify-center">
+        <button
+          type="button"
+          onClick={() => setShowLyrics((shown) => !shown)}
+          aria-expanded={showLyrics}
+          className={`rounded-full border px-4 py-1.5 text-[0.65rem] tracking-[0.25em] uppercase transition-colors duration-300 ${
+            showLyrics
+              ? "border-gold-400/40 text-gold-300"
+              : "border-blush-300/20 text-cream-100/70 hover:border-gold-400/40 hover:text-gold-300"
+          }`}
+        >
+          {showLyrics ? "Ocultar letra" : "Ver letra"}
+        </button>
+      </div>
+
+      {showLyrics ? (
+        <LyricsPanel
+          src={current.lyricsSrc}
+          currentTime={currentTime}
+          onSeek={(seconds) => {
+            const audio = activeAudio();
+            if (audio !== null) {
+              audio.currentTime = seconds;
+              setCurrentTime(seconds);
+            }
+          }}
+        />
+      ) : null}
 
       {hasError ? (
         <p role="alert" className="mt-4 text-center text-sm text-blush-300/80">
