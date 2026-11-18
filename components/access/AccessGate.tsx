@@ -71,6 +71,12 @@ export function AccessGate({ slug }: { slug: string }) {
           payload !== null &&
           (payload as { ok?: unknown }).ok === true
         ) {
+          /*
+           * Google Tag Manager keeps a reference to the submitted form in
+           * `dataLayer` (`gtm.element`), so the input would otherwise hold
+           * the code for as long as the page lives. Clear it before leaving.
+           */
+          setCode("");
           router.replace(`/${slug}/bienvenida`);
           router.refresh();
           return;

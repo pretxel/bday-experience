@@ -58,6 +58,7 @@ desplegar.
 | `NEXT_PUBLIC_SITE_URL` | No | Origen público del despliegue. |
 | `UPSTASH_REDIS_REST_URL` | **En producción** | Endpoint REST de Upstash Redis. Sin él, el endpoint de acceso no está limitado. |
 | `UPSTASH_REDIS_REST_TOKEN` | **En producción** | Token del endpoint REST. |
+| `NEXT_PUBLIC_GTM_ID` | No | ID del contenedor de Google Tag Manager (`GTM-XXXXXXX`). Sin él no se carga GTM ni se amplía la CSP. Se incrusta al compilar: hay que volver a desplegar tras cambiarlo. |
 
 La configuración se valida con `zod` al arrancar (`lib/config/env.ts`). Si falta
 o es inválida una variable, la aplicación falla al inicio indicando el nombre
@@ -240,6 +241,21 @@ Sin `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` la aplicación
 funciona, pero **no está limitada** y avisa por consola al arrancar.
 
 ---
+
+## Analítica (Google Tag Manager)
+
+Con `NEXT_PUBLIC_GTM_ID` definido, el layout raíz carga el contenedor con el
+nonce de la CSP, y `proxy.ts` añade a la política solo los orígenes de Google
+Tag Manager y GA4 (`lib/analytics/gtm.ts`). Sin la variable, ni el script ni
+esos orígenes aparecen.
+
+- **Etiquetas de otros proveedores**: la CSP las bloqueará. Añade sus orígenes
+  a `GTM_CSP_SOURCES` en `lib/analytics/gtm.ts`.
+- **HTML personalizado en GTM**: solo se ejecuta si lleva el nonce; no se
+  permite `'unsafe-inline'`.
+- **Privacidad**: Google recibe las URLs, que incluyen el slug. El código de
+  acceso nunca va en una URL, y el formulario vacía el campo al entrar, porque
+  GTM guarda una referencia al formulario en `dataLayer`.
 
 ## Despliegue en Vercel
 
